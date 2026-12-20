@@ -411,6 +411,20 @@ target_link_libraries(hello_server erpc ${LIBRARIES})
 add_executable(hello_client hello_world/client.cc)
 target_link_libraries(hello_client erpc ${LIBRARIES})
 
+# Compile the YAML-driven baseApp app (server/client/both). It needs
+# yaml-cpp (apt: libyaml-cpp-dev); if it is missing the target is skipped.
+if(EXISTS "${CMAKE_SOURCE_DIR}/apps/baseApp/baseApp.cc")
+  find_library(YAML_CPP_LIB yaml-cpp)
+  find_path(YAML_CPP_INCLUDE yaml-cpp/yaml.h)
+  if(YAML_CPP_LIB AND YAML_CPP_INCLUDE)
+    add_executable(baseApp apps/baseApp/baseApp.cc)
+    target_include_directories(baseApp SYSTEM PRIVATE ${YAML_CPP_INCLUDE})
+    target_link_libraries(baseApp erpc ${LIBRARIES} ${YAML_CPP_LIB})
+  else()
+    message(STATUS "yaml-cpp not found: skipping the baseApp app")
+  endif()
+endif()
+
 # Compile the tests
 if(TESTING)
   set(LIBRARIES ${LIBRARIES} gtest)

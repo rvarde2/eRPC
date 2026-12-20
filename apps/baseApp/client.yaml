@@ -1,0 +1,25 @@
+# baseApp client node (10.10.10.1). Run:
+#   sudo ./build/baseApp --config apps/baseApp/client.yaml
+role: client
+local_uri: "10.10.10.1:31850"
+numa_node: 0
+test_ms: 30000                  # total client run time, including warmup
+
+nic:
+  phy_port: 1                   # mlx5_1 / enp101s0f1np1 on this node
+
+output:
+  file: ""                      # e.g. "/tmp/baseApp_result.json"; empty = no file
+
+client:
+  threads: 1
+  cores: [1]                    # one logical CPU id per thread
+  req_type: 1                   # must equal server.req_type
+  window_size: 1                # outstanding requests per client thread
+  req_size: 64                  # bytes (>= 8)
+  resp_size: 64                 # bytes; sent to the server inside each request
+  warmup_ms: 2000
+  connect_timeout_ms: 60000
+  servers:
+    - uri: "10.10.10.2:31850"   # server's local_uri
+      rpc_threads: 1            # = server.threads on that node (rpc ids 0..n-1)

@@ -6,6 +6,9 @@
 #include <numaif.h>
 #include <sys/ipc.h>
 #include <sys/shm.h>
+#ifndef SHM_HUGE_2MB
+#define SHM_HUGE_2MB (21 << 26)
+#endif
 #endif
 
 namespace erpc {
@@ -84,7 +87,7 @@ Buffer HugeAlloc::alloc_raw(size_t size, DoRegister do_register) {
     shm_key = std::abs(shm_key);
 
     // Try to get an SHM region
-    shm_id = shmget(shm_key, size, IPC_CREAT | IPC_EXCL | 0666 | SHM_HUGETLB);
+    shm_id = shmget(shm_key, size, IPC_CREAT | IPC_EXCL | 0666 | SHM_HUGETLB | SHM_HUGE_2MB);
 
     if (shm_id == -1) {
       switch (errno) {

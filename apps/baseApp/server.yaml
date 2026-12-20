@@ -1,0 +1,17 @@
+# baseApp server node (10.10.10.2). Run:
+#   sudo ./build/baseApp --config apps/baseApp/server.yaml
+role: server
+local_uri: "10.10.10.2:31850"   # control (session-management) address of THIS node
+numa_node: 0                    # both nodes are single-socket
+
+nic:
+  phy_port: 0                   # index among ACTIVE ports in libibverbs device order.
+                                # The startup banner prints the resolved device/IP; the
+                                # app warns if local_uri is not an address of that NIC.
+
+server:
+  threads: 1
+  cores: [1]                    # logical CPU ids, one per thread
+  req_type: 1
+  max_resp_size: 65536          # cap on the response size a client may request
+  run_ms: 0                     # 0 = run until Ctrl-C / SIGTERM
