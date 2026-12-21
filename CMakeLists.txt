@@ -425,6 +425,24 @@ if(EXISTS "${CMAKE_SOURCE_DIR}/apps/baseApp/baseApp.cc")
   endif()
 endif()
 
+# Compile the kv_cache app (CacheAssist KV store over eRPC). Needs yaml-cpp and
+# the eRPC-free modules in CacheAssist/common (two directories above eRPC).
+if(EXISTS "${CMAKE_SOURCE_DIR}/apps/kv_cache/kv_cache.cc" AND
+   EXISTS "${CMAKE_SOURCE_DIR}/../../common/kv_table.cc")
+  find_library(YAML_CPP_LIB yaml-cpp)
+  find_path(YAML_CPP_INCLUDE yaml-cpp/yaml.h)
+  if(YAML_CPP_LIB AND YAML_CPP_INCLUDE)
+    if(NOT TARGET cacheassist_common)
+      add_subdirectory(${CMAKE_SOURCE_DIR}/../../common ${CMAKE_BINARY_DIR}/cacheassist_common)
+    endif()
+    add_executable(kv_cache apps/kv_cache/kv_cache.cc)
+    target_include_directories(kv_cache SYSTEM PRIVATE ${YAML_CPP_INCLUDE})
+    target_link_libraries(kv_cache erpc cacheassist_common ${LIBRARIES} ${YAML_CPP_LIB})
+  else()
+    message(STATUS "yaml-cpp not found: skipping the kv_cache app")
+  endif()
+endif()
+
 # Compile the tests
 if(TESTING)
   set(LIBRARIES ${LIBRARIES} gtest)
