@@ -318,10 +318,12 @@ static void client_thread(const kvCache::Config *cfg, erpc::Nexus *nexus, const 
     size_t expected = 0;
     for (const auto &peer : cc.servers) {
       for (size_t t = 0; t < peer.rpc_threads; t++) {
-        const int s = rpc.create_session(peer.uri, static_cast<uint8_t>(t));
-        if (s < 0) throw std::runtime_error("create_session failed: " + peer.uri);
-        c.sessions.push_back(s);
-        expected++;
+        for (size_t k = 0; k < cc.sessions_per_server_thread; k++) {
+          const int s = rpc.create_session(peer.uri, static_cast<uint8_t>(t));
+          if (s < 0) throw std::runtime_error("create_session failed: " + peer.uri);
+          c.sessions.push_back(s);
+          expected++;
+        }
       }
     }
     const auto t_conn = Clock::now();
@@ -555,9 +557,10 @@ int main(int argc, char **argv) {
            cfg.server.req_type, cfg.server.run_ms);
   }
   if (cfg.runs_client()) {
-    printf("kv_cache: client threads=%zu window=%zu keys=%s test_ms=%zu warmup_ms=%zu "
-           "peers=%zu\n  trace=%s\n",
-           cfg.client.threads, cfg.client.window_size, cfg.client.keys.c_str(), cfg.test_ms,
+    printf("kv_cache: client threads=%zu window=%zu sessions/server-thread=%zu keys=%s "
+           "test_ms=%zu warmup_ms=%zu peers=%zu\n  trace=%s\n",
+           cfg.client.threads, cfg.client.window_size, cfg.client.sessions_per_server_thread,
+           cfg.client.keys.c_str(), cfg.test_ms,
            cfg.client.warmup_ms, cfg.client.servers.size(), cfg.client.trace.c_str());
   }
   const size_t max_msg = RpcT::kMaxMsgSize;
@@ -682,8 +685,9 @@ int main(int argc, char **argv) {
         return static_cast<double>(hdr_value_at_percentile(all, p)) / kLatFac;
       };
       printf("\n== client summary (after %zu ms warmup) ==\n", cfg.client.warmup_ms);
-      printf("threads %zu, window %zu, N %zu, value %zu B, keys %s\n", cfg.client.threads,
-             cfg.client.window_size, cfg.kv.num_records, cfg.kv.value_size,
+      printf("threads %zu, window %zu, sessions/server-thread %zu, N %zu, value %zu B, keys %s\n",
+             cfg.client.threads, cfg.client.window_size, cfg.client.sessions_per_server_thread,
+             cfg.kv.num_records, cfg.kv.value_size,
              cfg.client.keys.c_str());
       printf("throughput  %.3f Mrps  (%.2f Gbps of value data)\n", mops, gbps);
       printf("latency us  p50 %.1f  p5 %.1f  p99 %.1f  p99.9 %.1f  p99.99 %.1f  max %.1f\n",
@@ -702,13 +706,14 @@ int main(int argc, char **argv) {
           rc = 1;
         } else {
           fprintf(f,
-                  "{\"role\":\"%s\",\"threads\":%zu,\"window_size\":%zu,\"num_records\":%zu,"
+                  "{\"role\":\"%s\",\"threads\":%zu,\"window_size\":%zu,\"sessions\":%zu,\"num_records\":%zu,"
                   "\"value_size\":%zu,\"keys\":\"%s\",\"trace\":\"%s\",\"phy_port\":%zu,"
                   "\"test_ms\":%zu,\"warmup_ms\":%zu,\"mrps\":%.4f,\"gbps\":%.3f,"
                   "\"lat_us\":{\"p5\":%.1f,\"p50\":%.1f,\"p99\":%.1f,\"p99_9\":%.1f,"
                   "\"p99_99\":%.1f,\"max\":%.1f},\"samples\":%llu,\"gets\":%llu,\"puts\":%llu,"
                   "\"bad_resp\":%llu,\"complete\":%s}\n",
-                  role_s, cfg.client.threads, cfg.client.window_size, cfg.kv.num_records,
+                  role_s, cfg.client.threads, cfg.client.window_size, cfg.client.sessions_per_server_thread,
+                  cfg.kv.num_records,
                   cfg.kv.value_size, cfg.client.keys.c_str(), cfg.client.trace.c_str(),
                   cfg.phy_port, cfg.test_ms, cfg.client.warmup_ms, mops, gbps, pct(5), pct(50),
                   pct(99), pct(99.9), pct(99.99), static_cast<double>(hdr_max(all)) / kLatFac,

@@ -42,6 +42,10 @@ struct ClientCfg {
   std::vector<size_t> cores;
   size_t req_type = 1;
   size_t window_size = 8;  // outstanding requests per client thread
+  // Sessions opened to EACH server Rpc thread. eRPC allows at most 8 outstanding
+  // requests per session (kSessionReqWindow), so the in-flight cap of one client
+  // thread is min(window_size, 8 * sessions_per_server_thread * server threads).
+  size_t sessions_per_server_thread = 1;
   size_t warmup_ms = 2000;
   size_t connect_timeout_ms = 60000;
   std::string trace;       // path of the binary trace
@@ -165,13 +169,15 @@ static inline Config parse_config(const YAML::Node &root) {
     const YAML::Node cl = root["client"];
     if (!cl) cfg_fail("role '" + role + "' needs a 'client' section");
     check_keys(cl, "client",
-               {"threads", "cores", "req_type", "window_size", "warmup_ms",
-                "connect_timeout_ms", "trace", "keys", "seed", "servers"});
+               {"threads", "cores", "req_type", "window_size", "sessions_per_server_thread",
+                "warmup_ms", "connect_timeout_ms", "trace", "keys", "seed", "servers"});
     ClientCfg &cc = c.client;
     cc.threads = get_or<size_t>(cl, "client.", "threads", 1);
     cc.cores = get_cores(cl, "client.", cc.threads);
     cc.req_type = get_or<size_t>(cl, "client.", "req_type", 1);
     cc.window_size = get_or<size_t>(cl, "client.", "window_size", 8);
+    cc.sessions_per_server_thread =
+        get_or<size_t>(cl, "client.", "sessions_per_server_thread", 1);
     cc.warmup_ms = get_or<size_t>(cl, "client.", "warmup_ms", cc.warmup_ms);
     cc.connect_timeout_ms = get_or<size_t>(cl, "client.", "connect_timeout_ms",
                                            cc.connect_timeout_ms);
@@ -180,6 +186,9 @@ static inline Config parse_config(const YAML::Node &root) {
     cc.seed = get_or<size_t>(cl, "client.", "seed", 1);
     if (cc.threads == 0) cfg_fail("'client.threads' must be > 0");
     if (cc.window_size == 0) cfg_fail("'client.window_size' must be > 0");
+    if (cc.sessions_per_server_thread == 0) {
+      cfg_fail("'client.sessions_per_server_thread' must be > 0");
+    }
     if (cc.keys != "trace" && cc.keys != "uniform") {
       cfg_fail("'client.keys' must be trace or uniform");
     }
